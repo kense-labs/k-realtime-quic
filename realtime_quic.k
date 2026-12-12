@@ -1,0 +1,30 @@
+namespace realtime_quic;
+
+import std;
+
+struct Stream { id: i64, limit: i64, final_size: i64 = -1, high: i64 = 0, ready: i64 = 0, data: u8[4096] = [0; 4096], seen: bool[4096] = [false; 4096] }
+fn open_stream(id: i64, limit: i64, s: Stream&) -> bool {
+    if id < 0 || id > 4611686018427387903 || limit < 0 || limit > 4096 { return false; } s = Stream { id, limit, .. }; return true;
+}
+fn read_varint(s: const u8[:], p: i64&) -> i64 {
+    if p >= s.len { return -1; } let n = 1 << (s[p] >> 6); if n > s.len - p { return -1; }
+    var v = (s[p] & 63) as i64; for i in 1..n { v = v * 256 + s[p + i]; } p += n; return v;
+}
+fn receive(s: Stream&, offset: i64, data: const u8[:], fin: bool) -> bool {
+    if offset < 0 || offset > s.limit || data.len > s.limit - offset || s.limit > 4096 { return false; }
+    let end = offset + data.len;
+    if s.final_size >= 0 && (end > s.final_size || (fin && end != s.final_size)) { return false; }
+    if fin && end < s.high { return false; }
+    var tmp = s;
+    for i in data.len { let j = offset + i; if tmp.seen[j] && tmp.data[j] != data[i] { return false; }
+        tmp.seen[j] = true; tmp.data[j] = data[i]; }
+    if fin { tmp.final_size = end; } tmp.high = max(tmp.high, end);
+    while tmp.ready < tmp.high && tmp.seen[tmp.ready] { tmp.ready += 1; } s = tmp; return true;
+}
+fn frame(s: Stream&, b: const u8[:]) -> bool {
+    if b.len == 0 || b[0] < 8 || b[0] > 15 { return false; }
+    var pos = 1; if read_varint(b, pos) != s.id { return false; }
+    let offset = if (b[0] & 4) != 0 { read_varint(b, pos) } else { 0 };
+    if (b[0] & 2) != 0 { let n = read_varint(b, pos); if n != b.len - pos { return false; } }
+    return receive(s, offset, b[pos..], (b[0] & 1) != 0);
+}

@@ -1,0 +1,8 @@
+{
+  "scope": "QUIC STREAM 帧子集，解析可变长整数、流 ID、偏移、长度及 FIN，缓存乱序数据并拒绝冲突重传。每流 4096 字节。不含 UDP、握手、包保护或拥塞控制。",
+  "domain": "8 个偏移和 8 组重复写入，冲突时原值和已收状态保留。",
+  "mutant": [
+    "    for i in data.len { let j = offset + i; if tmp.seen[j] && tmp.data[j] != data[i] { return false; }",
+    "    for i in data.len { let j = offset + i; if tmp.seen[j] && tmp.data[j] == data[i] { return false; }"
+  ]
+}
