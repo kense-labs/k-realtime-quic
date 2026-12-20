@@ -1,6 +1,6 @@
 package {
     name = "realtime_quic"
-    version = "0.2.0"
+    version = "0.2.1"
     license = "MIT"
     edition = "2026"
     description = "K0541 K 可靠多路数据流 (网络服务 / 实时媒体传输)"
